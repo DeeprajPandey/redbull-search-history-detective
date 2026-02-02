@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search History Detective | RedBrickHacks</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brick: '#DC2626',
+            lime: '#84CC16',
+            sky: '#38BDF8',
+            pink: '#F472B6',
+            yellow: '#FACC15',
+          },
+          fontFamily: {
+            sans: ['Space Grotesk', 'system-ui', 'sans-serif'],
+            mono: ['Space Mono', 'monospace'],
+          },
+          boxShadow: {
+            'brutal': '4px 4px 0px 0px #000',
+            'brutal-lg': '6px 6px 0px 0px #000',
+            'brutal-sm': '2px 2px 0px 0px #000',
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="scenarios.js"></script>
+  <script src="app.js"></script>
+  <style>
+    /* Checkered flag */
+    @keyframes checkered-sweep {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+
+    .checkered-animation {
+      background: repeating-linear-gradient(
+        90deg,
+        #000 0px,
+        #000 40px,
+        #FACC15 40px,
+        #FACC15 80px
+      );
+      background-size: 200% 100%;
+      animation: checkered-sweep 1.2s linear forwards;
+    }
+
+    /* Search reveal */
+    .search-item {
+      opacity: 0;
+      transform: translateX(-10px);
+      transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+    }
+
+    .search-item.visible {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    /* Scrollbar */
+    .brutal-scroll::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .brutal-scroll::-webkit-scrollbar-track {
+      background: #000;
+    }
+
+    .brutal-scroll::-webkit-scrollbar-thumb {
+      background: #DC2626;
+      border: 2px solid #000;
+    }
+
+    /* Button hover lift */
+    .btn-brutal {
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .btn-brutal:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0px 0px #000;
+    }
+    .btn-brutal:active {
+      transform: translate(2px, 2px);
+      box-shadow: 0px 0px 0px 0px #000;
+    }
+
+  </style>
+</head>
+<body class="min-h-screen bg-yellow font-sans" x-data x-init="$store.game.init()">
+
+  <!-- Intro Screen -->
+  <section
+    x-show="$store.game.screen === 'intro'"
+    x-transition:enter="transition ease-out duration-150"
+    x-transition:enter-start="opacity-0"
+    x-transition:enter-end="opacity-100"
+    class="min-h-screen flex items-center justify-center p-4"
+  >
+    <div class="bg-white border-4 border-black shadow-brutal-lg p-8 max-w-md w-full">
+      <div class="w-16 h-16 bg-brick border-4 border-black shadow-brutal flex items-center justify-center mb-6">
+        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+          <path stroke-linecap="square" stroke-linejoin="miter" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+      </div>
+      <h1 class="text-4xl font-bold text-black uppercase tracking-tight mb-3">Search History Detective</h1>
+      <p class="text-black text-lg mb-6 leading-snug">
+        Someone's been searching for something suspicious. Scroll through their history and figure out what's really going on.
+      </p>
+      <button
+        @click="$store.game.startGame()"
+        class="btn-brutal w-full bg-brick border-4 border-black shadow-brutal text-white font-bold text-lg py-4 px-6 uppercase tracking-wide"
+      >
+        Start Investigating →
+      </button>
+      <p class="font-mono text-xs text-black mt-6 uppercase tracking-wider">RedBrickHacks 2026</p>
+    </div>
+  </section>
+
+  <!-- Game Screen -->
+  <section
+    x-show="$store.game.screen === 'game'"
+    x-transition:enter="transition ease-out duration-150"
+    x-transition:enter-start="opacity-0"
+    x-transition:enter-end="opacity-100"
+    class="min-h-screen flex flex-col items-center justify-center p-4"
+  >
+    <!-- Chrome Browser Frame -->
+    <div class="bg-gray-200 border-4 border-black shadow-brutal-lg max-w-md w-full">
+      <!-- Window Title Bar -->
+      <div class="bg-gray-300 border-b-4 border-black px-3 py-2">
+        <!-- Traffic lights (brutalist squares) -->
+        <div class="flex gap-1.5">
+          <div class="w-3 h-3 bg-lime border-2 border-black"></div>
+          <div class="w-3 h-3 bg-yellow border-2 border-black"></div>
+          <div class="w-3 h-3 bg-pink border-2 border-black"></div>
+        </div>
+      </div>
+
+      <!-- Tab Bar -->
+      <div class="bg-gray-400 border-b-4 border-black px-2 py-1 flex items-center">
+        <div class="bg-black text-white px-3 py-1.5 text-xs font-mono flex items-center gap-2 border-2 border-black">
+          <span>My Activity - Google</span>
+        </div>
+        <div class="ml-1 w-6 h-6 border-2 border-black flex items-center justify-center bg-gray-300 text-xs font-bold">+</div>
+      </div>
+
+      <!-- Address Bar -->
+      <div class="bg-gray-200 border-b-4 border-black px-2 py-2 flex items-center gap-2">
+        <!-- Navigation buttons -->
+        <div class="flex gap-1">
+          <div class="w-6 h-6 border-2 border-black flex items-center justify-center bg-white text-xs font-bold">←</div>
+          <div class="w-6 h-6 border-2 border-black flex items-center justify-center bg-white text-xs font-bold">→</div>
+          <div class="w-6 h-6 border-2 border-black flex items-center justify-center bg-white text-xs font-bold">↻</div>
+        </div>
+        <!-- URL bar -->
+        <div class="flex-1 bg-white border-2 border-black px-2 py-1">
+          <span class="font-mono text-xs text-gray-600">chrome://history</span>
+        </div>
+      </div>
+
+      <!-- Browser Content -->
+      <div class="bg-white border-t-0">
+        <!-- Google Activity Header -->
+        <div class="p-3 border-b-2 border-gray-200">
+          <p class="text-black font-medium text-sm mb-2">Search your activity</p>
+          <div class="flex items-center bg-gray-100 border-2 border-black px-3 py-2">
+            <svg class="w-4 h-4 text-black mr-2" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="square" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            <span class="font-mono text-xs text-gray-500">Search</span>
+          </div>
+        </div>
+
+        <!-- Date Header -->
+        <div class="px-3 pt-3 pb-1">
+          <p class="font-bold text-black text-sm">Today</p>
+          <div class="border-b-2 border-black mt-1"></div>
+        </div>
+
+        <!-- Search History -->
+        <div
+          id="search-container"
+          @scroll="$store.game.handleScroll($event)"
+          class="h-96 overflow-y-auto brutal-scroll bg-white"
+        >
+          <div class="px-3 py-2">
+            <!-- Search Items -->
+            <template x-for="(search, index) in $store.game.scenario.searches" :key="'search-' + index">
+              <div
+                class="search-item"
+                :class="{ 'visible': index < $store.game.visibleSearches }"
+              >
+                <!-- Time Gap Indicator -->
+                <template x-if="$store.game.getTimeGap(index)">
+                  <div class="flex items-center justify-center py-3 my-2">
+                    <div class="flex-1 border-t-2 border-dashed border-gray-400"></div>
+                    <span class="px-3 font-mono text-xs text-gray-500 uppercase" x-text="'— ' + $store.game.getTimeGap(index) + ' LATER —'"></span>
+                    <div class="flex-1 border-t-2 border-dashed border-gray-400"></div>
+                  </div>
+                </template>
+                <!-- Search Item -->
+                <div class="flex items-start justify-between py-2 border-b border-gray-200 hover:bg-yellow transition-colors">
+                  <div class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <p class="text-black text-sm" x-text="search.text"></p>
+                  </div>
+                  <p class="font-mono text-xs text-gray-500 ml-2 flex-shrink-0" x-text="search.time"></p>
+                </div>
+              </div>
+            </template>
+
+            <!-- Question Prompt (appears after all searches) -->
+            <div
+              class="search-item mt-6"
+              :class="{ 'visible': $store.game.visibleSearches >= $store.game.scenario.searches.length }"
+            >
+              <div class="bg-lime border-2 border-black p-3 mb-3">
+                <p class="font-bold text-black uppercase text-sm">What's going on here?</p>
+              </div>
+
+              <!-- Try Again -->
+              <div
+                x-show="$store.game.showTryAgain"
+                x-transition
+                class="bg-pink border-2 border-black p-2 mb-3"
+              >
+                <span class="font-mono text-xs text-black uppercase">X — Wrong! Try again.</span>
+              </div>
+            </div>
+
+            <!-- Answer Options (appear one by one) -->
+            <template x-for="(answer, answerIndex) in $store.game.scenario.answers" :key="'answer-' + answer.key">
+              <div
+                class="search-item"
+                :class="{ 'visible': $store.game.visibleSearches >= $store.game.scenario.searches.length + 1 + answerIndex }"
+              >
+                <button
+                  @click="$store.game.selectAnswer(answer.key)"
+                  class="w-full text-left px-3 py-2 mb-2 border-2 border-black transition-all text-sm font-medium"
+                  :class="{
+                    'bg-white hover:bg-yellow': $store.game.selectedAnswer !== answer.key,
+                    'bg-brick text-white': $store.game.selectedAnswer === answer.key
+                  }"
+                >
+                  <span class="font-mono font-bold" x-text="answer.key + ')'"></span>
+                  <span class="ml-2" x-text="answer.text"></span>
+                </button>
+              </div>
+            </template>
+
+            <!-- Bottom padding for scroll -->
+            <div class="h-24"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Reveal Screen -->
+  <section
+    x-show="$store.game.screen === 'reveal'"
+    x-transition:enter="transition ease-out duration-100"
+    x-transition:enter-start="opacity-0"
+    x-transition:enter-end="opacity-100"
+    class="fixed inset-0 flex items-center justify-center z-50"
+  >
+    <div class="checkered-animation absolute inset-0"></div>
+    <div class="relative z-10">
+      <div class="bg-white border-4 border-black shadow-brutal-lg px-8 py-6">
+        <h2 class="text-4xl font-bold text-black uppercase tracking-tight">
+          Case Solved!
+        </h2>
+      </div>
+    </div>
+  </section>
+
+  <!-- Moto Jam Screen -->
+  <section
+    x-show="$store.game.screen === 'motoJam'"
+    x-transition:enter="transition ease-out duration-150"
+    x-transition:enter-start="opacity-0"
+    x-transition:enter-end="opacity-100"
+    class="min-h-screen flex items-center justify-center p-4 bg-brick"
+  >
+    <div class="bg-white border-4 border-black shadow-brutal-lg p-6 max-w-md w-full">
+      <!-- Event Card -->
+      <div class="bg-black border-4 border-black p-6 mb-5">
+        <p class="font-mono text-yellow text-xs uppercase tracking-widest mb-1">Red Bull Presents</p>
+        <h2 class="text-white text-5xl font-bold uppercase tracking-tighter">Moto Jam</h2>
+        <p class="font-mono text-white text-lg mt-1">2026</p>
+      </div>
+
+      <!-- Explanation -->
+      <div class="bg-lime border-4 border-black p-4 mb-5">
+        <p class="text-black font-medium" x-text="$store.game.scenario?.explanation"></p>
+      </div>
+
+      <a
+        href="https://www.redbull.com/events"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn-brutal block w-full bg-yellow border-4 border-black shadow-brutal text-black text-center font-bold py-4 px-6 uppercase tracking-wide mb-3"
+      >
+        Get Tickets →
+      </a>
+
+      <button
+        @click="$store.game.goToSignup()"
+        class="w-full font-mono text-black text-sm uppercase underline underline-offset-4 py-2 hover:text-brick transition-colors"
+      >
+        Continue
+      </button>
+    </div>
+  </section>
+
+  <!-- Signup Screen -->
+  <section
+    x-show="$store.game.screen === 'signup'"
+    x-transition:enter="transition ease-out duration-150"
+    x-transition:enter-start="opacity-0"
+    x-transition:enter-end="opacity-100"
+    class="min-h-screen flex items-center justify-center p-4 bg-sky"
+  >
+    <div class="bg-white border-4 border-black shadow-brutal-lg p-6 max-w-md w-full">
+      <div class="w-14 h-14 bg-pink border-4 border-black shadow-brutal flex items-center justify-center mb-5">
+        <svg class="w-7 h-7 text-black" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="square" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+        </svg>
+      </div>
+      <h2 class="text-2xl font-bold text-black uppercase mb-1">Stay in the loop</h2>
+      <p class="text-black mb-5">Get updates about future RedBrickHacks events.</p>
+
+      <input
+        type="email"
+        x-model="$store.game.email"
+        placeholder="your@email.com"
+        class="w-full px-4 py-3 border-4 border-black font-mono text-sm focus:outline-none focus:ring-4 focus:ring-yellow mb-3"
+      >
+
+      <button
+        disabled
+        class="w-full bg-gray-200 border-4 border-black text-gray-400 font-bold py-3 px-6 uppercase tracking-wide mb-3 cursor-not-allowed"
+      >
+        Sign up (Soon)
+      </button>
+
+      <button
+        @click="$store.game.goToCompletion()"
+        class="w-full font-mono text-black text-sm uppercase underline underline-offset-4 py-2 hover:text-brick transition-colors"
+      >
+        Skip
+      </button>
+    </div>
+  </section>
+
+  <!-- Completion Screen -->
+  <section
+    x-show="$store.game.screen === 'completion'"
+    x-transition:enter="transition ease-out duration-150"
+    x-transition:enter-start="opacity-0"
+    x-transition:enter-end="opacity-100"
+    class="min-h-screen flex items-center justify-center p-4 bg-lime"
+  >
+    <div class="bg-white border-4 border-black shadow-brutal-lg p-6 max-w-md w-full">
+      <div class="w-16 h-16 bg-yellow border-4 border-black shadow-brutal flex items-center justify-center mb-5 mx-auto">
+        <svg class="w-8 h-8 text-black" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+          <path stroke-linecap="square" stroke-linejoin="miter" d="M5 13l4 4L19 7"/>
+        </svg>
+      </div>
+      <h2 class="text-3xl font-bold text-black uppercase text-center mb-5">Complete!</h2>
+
+      <!-- Verification Badge -->
+      <div class="bg-black border-4 border-black p-5 mb-5">
+        <p class="font-mono text-yellow text-xs uppercase tracking-widest mb-4">Verification</p>
+        <div class="space-y-3">
+          <div>
+            <p class="font-mono text-gray-500 text-xs uppercase">Timestamp</p>
+            <p class="font-mono text-white text-sm" x-text="$store.game.completionData ? $store.game.formatTimestamp($store.game.completionData.timestamp) : ''"></p>
+          </div>
+          <div>
+            <p class="font-mono text-gray-500 text-xs uppercase">Code</p>
+            <p class="font-mono text-3xl font-bold text-yellow tracking-widest" x-text="$store.game.completionData?.hash || '...'"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-pink border-4 border-black p-4 mb-5">
+        <p class="text-black font-bold text-center uppercase text-sm">↑ Show this to a volunteer ↑</p>
+      </div>
+
+      <button
+        @click="$store.game.resetGame()"
+        class="btn-brutal w-full bg-sky border-4 border-black shadow-brutal text-black font-bold py-3 px-6 uppercase tracking-wide"
+      >
+        Play Again
+      </button>
+    </div>
+  </section>
+
+</body>
+</html>
